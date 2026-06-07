@@ -34,8 +34,10 @@ func main() {
 	cmds := commands{
 		handler: make(map[string]func(*state, command) error),
 	}
+	cmds.register("reset", handlerReset)
 	cmds.register("login", handlerLogin)
 	cmds.register("register", handlerRegister)
+	cmds.register("users", handlerUsers)
 	if len(os.Args) < 2 {
 		fmt.Println("command required")
 		os.Exit(1)

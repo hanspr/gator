@@ -18,6 +18,31 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerUsers(s *state, cmd command) error {
+	ctx := context.Background()
+	users, err := s.db.GetUsers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		if u.Name == s.cfg.CurrentUserName {
+			fmt.Printf("- %s (current)\n", u.Name)
+		} else {
+			fmt.Printf("- %s\n", u.Name)
+		}
+	}
+	return nil
+}
+
+func handlerReset(s *state, cmd command) error {
+	ctx := context.Background()
+	err := s.db.DeleteAll(ctx)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 func handlerLogin(s *state, cmd command) error {
 	if len(cmd.args) == 0 {
 		return fmt.Errorf("username missing")
