@@ -22,11 +22,15 @@ func handlerLogin(s *state, cmd command) error {
 	if len(cmd.args) == 0 {
 		return fmt.Errorf("username missing")
 	}
-	err := s.cfg.SetUser(cmd.args[0])
+	ctx := context.Background()
+	_, err := s.db.GetUser(ctx, cmd.args[0])
 	if err != nil {
 		return err
 	}
-	fmt.Println("User has been set")
+	err = s.cfg.SetUser(cmd.args[0])
+	if err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -42,6 +46,10 @@ func handlerRegister(s *state, cmd command) error {
 		Name:      cmd.args[0],
 	}
 	_, err := s.db.CreateUser(ctx, userParam)
+	if err != nil {
+		return err
+	}
+	err = handlerLogin(s, cmd)
 	if err != nil {
 		return err
 	}
