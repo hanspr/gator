@@ -4,3 +4,5 @@ insert into feeds (id,created_at,updated_at,name,url,user_id) values ($1,$2,$3,$
 select * from feeds where id=$1;
 -- name: GetFeedsFromUser :many
 select * from feeds where user_id=$1;
+-- name: GetAllFeeds :many
+select feeds.name,feeds.url,users.name as user_name from feeds,users where feeds.user_id=users.id;

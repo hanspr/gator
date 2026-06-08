@@ -11,6 +11,7 @@ const configFilename = ".gatorconfig.json"
 type Config struct {
 	DbUrl           string `json:"db_url"`
 	CurrentUserName string `json:"current_user_name"`
+	CurrentUserId   string `json:"current_user_id"`
 }
 
 func Read() (Config, error) {
@@ -30,8 +31,9 @@ func Read() (Config, error) {
 	return config, nil
 }
 
-func (c Config) SetUser(username string) error {
+func (c Config) SetUser(username string, uuid string) error {
 	c.CurrentUserName = username
+	c.CurrentUserId = uuid
 	err := c.writeConfig()
 	if err != nil {
 		return err

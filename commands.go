@@ -18,6 +18,27 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerAddFeed(s *state, cmd command) error {
+	if len(cmd.args) < 2 {
+		return fmt.Errorf("name and url are required")
+	}
+	ctx := context.Background()
+	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
+	feedParam := database.AddFeedParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		Name:      cmd.args[0],
+		Url:       cmd.args[1],
+		UserID:    userid,
+	}
+	_, err := s.db.AddFeed(ctx, feedParam)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 func handlerGetFeed(s *state, cmd command) error {
 	ctx := context.Background()
 	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
@@ -58,11 +79,11 @@ func handlerLogin(s *state, cmd command) error {
 		return fmt.Errorf("username missing")
 	}
 	ctx := context.Background()
-	_, err := s.db.GetUser(ctx, cmd.args[0])
+	user, err := s.db.GetUser(ctx, cmd.args[0])
 	if err != nil {
 		return err
 	}
-	err = s.cfg.SetUser(cmd.args[0])
+	err = s.cfg.SetUser(cmd.args[0], user.ID.String())
 	if err != nil {
 		return err
 	}
