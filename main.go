@@ -39,6 +39,7 @@ func main() {
 	cmds.register("register", handlerRegister)
 	cmds.register("agg", handlerGetFeed)
 	cmds.register("addfeed", handlerAddFeed)
+	cmds.register("feeds", handlerGetAllFeeds)
 	cmds.register("users", handlerUsers)
 	if len(os.Args) < 2 {
 		fmt.Println("command required")

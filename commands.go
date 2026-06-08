@@ -18,6 +18,18 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerGetAllFeeds(s *state, cmd command) error {
+	ctx := context.Background()
+	feeds, err := s.db.GetAllFeeds(ctx)
+	if err != nil {
+		return err
+	}
+	for _, f := range feeds {
+		fmt.Printf("%s : %s : %s\n", f.Name, f.Url, f.UserName)
+	}
+	return nil
+}
+
 func handlerAddFeed(s *state, cmd command) error {
 	if len(cmd.args) < 2 {
 		return fmt.Errorf("name and url are required")
