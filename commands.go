@@ -18,6 +18,16 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerGetFeed(s *state, cmd command) error {
+	ctx := context.Background()
+	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
+	if err != nil {
+		return err
+	}
+	fmt.Println(*feed)
+	return nil
+}
+
 func handlerUsers(s *state, cmd command) error {
 	ctx := context.Background()
 	users, err := s.db.GetUsers(ctx)
