@@ -1,0 +1,6 @@
+-- name: AddFeed :one
+insert into feeds (id,created_at,updated_at,name,url,user_id) values ($1,$2,$3,$4,$5,$6) returning *;
+-- name: GetFeed :one
+select * from feeds where id=$1;
+-- name: GetFeedsFromUser :many
+select * from feeds where user_id=$1;
