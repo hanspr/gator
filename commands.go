@@ -18,7 +18,7 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
-func handlerFollow(s *state, cmd command) error {
+func handlerFollow(s *state, cmd command, user database.User) error {
 	if len(cmd.args) == 0 {
 		return fmt.Errorf("url is required")
 	}
@@ -27,12 +27,11 @@ func handlerFollow(s *state, cmd command) error {
 	if err != nil {
 		return fmt.Errorf("could not get Feed.ID for url:%s", cmd.args[0])
 	}
-	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
 	feedParam := database.CreateFeedFollowParams{
 		ID:        uuid.New(),
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
-		UserID:    userid,
+		UserID:    user.ID,
 		FeedID:    feed.ID,
 	}
 	data, err := s.db.CreateFeedFollow(ctx, feedParam)
@@ -43,10 +42,9 @@ func handlerFollow(s *state, cmd command) error {
 	return nil
 }
 
-func handlerFollowing(s *state, cmd command) error {
+func handlerFollowing(s *state, cmd command, user database.User) error {
 	ctx := context.Background()
-	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
-	feeds, err := s.db.GetFeedFollowsForUser(ctx, userid)
+	feeds, err := s.db.GetFeedFollowsForUser(ctx, user.ID)
 	if err != nil {
 		return err
 	}
@@ -68,26 +66,26 @@ func handlerGetAllFeeds(s *state, cmd command) error {
 	return nil
 }
 
-func handlerAddFeed(s *state, cmd command) error {
+func handlerAddFeed(s *state, cmd command, user database.User) error {
 	if len(cmd.args) < 2 {
 		return fmt.Errorf("name and url are required")
 	}
 	ctx := context.Background()
-	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
 	feedParam := database.AddFeedParams{
 		ID:        uuid.New(),
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		Name:      cmd.args[0],
 		Url:       cmd.args[1],
-		UserID:    userid,
+		UserID:    user.ID,
+		//UserID:    userid,
 	}
 	_, err := s.db.AddFeed(ctx, feedParam)
 	if err != nil {
 		return err
 	}
 	cmd.args[0] = cmd.args[1]
-	err = handlerFollow(s, cmd)
+	err = handlerFollow(s, cmd, user)
 	if err != nil {
 		return fmt.Errorf("error trying to follow new url")
 	}
@@ -177,4 +175,14 @@ func (c *commands) run(s *state, cmd command) error {
 
 func (c *commands) register(name string, f func(*state, command) error) {
 	c.handler[name] = f
+}
+
+func middlewareLoggedIn(handler func(s *state, cmd command, user database.User) error) func(*state, command) error {
+	return func(s *state, cmd command) error {
+		user, err := s.db.GetUser(context.Background(), s.cfg.CurrentUserName)
+		if err != nil {
+			return err
+		}
+		return handler(s, cmd, user)
+	}
 }
