@@ -80,11 +80,11 @@ func (q *Queries) GetAllFeeds(ctx context.Context) ([]GetAllFeedsRow, error) {
 }
 
 const getFeed = `-- name: GetFeed :one
-select id, created_at, updated_at, name, url, user_id from feeds where id=$1
+select id, created_at, updated_at, name, url, user_id from feeds where url=$1
 `
 
-func (q *Queries) GetFeed(ctx context.Context, id uuid.UUID) (Feed, error) {
-	row := q.db.QueryRowContext(ctx, getFeed, id)
+func (q *Queries) GetFeed(ctx context.Context, url string) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, getFeed, url)
 	var i Feed
 	err := row.Scan(
 		&i.ID,

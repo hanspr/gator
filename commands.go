@@ -18,6 +18,44 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerFollow(s *state, cmd command) error {
+	if len(cmd.args) == 0 {
+		return fmt.Errorf("url is required")
+	}
+	ctx := context.Background()
+	feed, err := s.db.GetFeed(ctx, cmd.args[0])
+	if err != nil {
+		return fmt.Errorf("could not get Feed.ID for url:%s", cmd.args[0])
+	}
+	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
+	feedParam := database.CreateFeedFollowParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		UserID:    userid,
+		FeedID:    feed.ID,
+	}
+	data, err := s.db.CreateFeedFollow(ctx, feedParam)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s - %s", data.FeedName, data.UserName)
+	return nil
+}
+
+func handlerFollowing(s *state, cmd command) error {
+	ctx := context.Background()
+	userid, _ := uuid.Parse(s.cfg.CurrentUserId)
+	feeds, err := s.db.GetFeedFollowsForUser(ctx, userid)
+	if err != nil {
+		return err
+	}
+	for _, f := range feeds {
+		fmt.Printf("%s : %s\n", f.FeedName, f.UserName)
+	}
+	return nil
+}
+
 func handlerGetAllFeeds(s *state, cmd command) error {
 	ctx := context.Background()
 	feeds, err := s.db.GetAllFeeds(ctx)
@@ -47,6 +85,11 @@ func handlerAddFeed(s *state, cmd command) error {
 	_, err := s.db.AddFeed(ctx, feedParam)
 	if err != nil {
 		return err
+	}
+	cmd.args[0] = cmd.args[1]
+	err = handlerFollow(s, cmd)
+	if err != nil {
+		return fmt.Errorf("error trying to follow new url")
 	}
 	return nil
 }

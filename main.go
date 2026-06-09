@@ -41,6 +41,8 @@ func main() {
 	cmds.register("addfeed", handlerAddFeed)
 	cmds.register("feeds", handlerGetAllFeeds)
 	cmds.register("users", handlerUsers)
+	cmds.register("follow", handlerFollow)
+	cmds.register("following", handlerFollowing)
 	if len(os.Args) < 2 {
 		fmt.Println("command required")
 		os.Exit(1)

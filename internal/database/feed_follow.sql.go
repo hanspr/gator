@@ -12,10 +12,9 @@ import (
 	"github.com/google/uuid"
 )
 
-const createFeedFollow = `-- name: CreateFeedFollow :many
-with inserted_feed_follow as (
-    insert into feed_follows (id,created_at,updated_at,user_id,feed_id) values ($1,$2,$3,$4) returning id, created_at, updated_at, user_id, feed_id
-) select inserted_feed_follow.id, inserted_feed_follow.created_at, inserted_feed_follow.updated_at, inserted_feed_follow.user_id, inserted_feed_follow.feed_id,feeds.name as feed_name,users.name as user_name from inserted_feed_follow,users,feeds where
+const createFeedFollow = `-- name: CreateFeedFollow :one
+with inserted_feed_follow as (insert into feed_follows (id,created_at,updated_at,user_id,feed_id) values ($1,$2,$3,$4,$5) returning id, created_at, updated_at, user_id, feed_id)
+select inserted_feed_follow.id, inserted_feed_follow.created_at, inserted_feed_follow.updated_at, inserted_feed_follow.user_id, inserted_feed_follow.feed_id,feeds.name as feed_name,users.name as user_name from inserted_feed_follow,users,feeds where
 inserted_feed_follow.user_id=users.id and inserted_feed_follow.feed_id=feeds.id
 `
 
@@ -24,6 +23,7 @@ type CreateFeedFollowParams struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	UserID    uuid.UUID
+	FeedID    uuid.UUID
 }
 
 type CreateFeedFollowRow struct {
@@ -36,44 +36,29 @@ type CreateFeedFollowRow struct {
 	UserName  string
 }
 
-func (q *Queries) CreateFeedFollow(ctx context.Context, arg CreateFeedFollowParams) ([]CreateFeedFollowRow, error) {
-	rows, err := q.db.QueryContext(ctx, createFeedFollow,
+func (q *Queries) CreateFeedFollow(ctx context.Context, arg CreateFeedFollowParams) (CreateFeedFollowRow, error) {
+	row := q.db.QueryRowContext(ctx, createFeedFollow,
 		arg.ID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.UserID,
+		arg.FeedID,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CreateFeedFollowRow
-	for rows.Next() {
-		var i CreateFeedFollowRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.UserID,
-			&i.FeedID,
-			&i.FeedName,
-			&i.UserName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	var i CreateFeedFollowRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserID,
+		&i.FeedID,
+		&i.FeedName,
+		&i.UserName,
+	)
+	return i, err
 }
 
 const getFeedFollowsForUser = `-- name: GetFeedFollowsForUser :many
-select feed_follows.id, feed_follows.created_at, feed_follows.updated_at, feed_follows.user_id, feed_follows.feed_id,users.name as user_name,feeds.name as feed_name from feed_follows,feeds,users where feed_follows.user_id=users.id and feed_follows.feed_id=feeds.id and users.name=$1
+select feed_follows.id, feed_follows.created_at, feed_follows.updated_at, feed_follows.user_id, feed_follows.feed_id,users.name as user_name,feeds.name as feed_name from feed_follows,feeds,users where feed_follows.user_id=users.id and feed_follows.feed_id=feeds.id and users.id=$1
 `
 
 type GetFeedFollowsForUserRow struct {
@@ -86,8 +71,8 @@ type GetFeedFollowsForUserRow struct {
 	FeedName  string
 }
 
-func (q *Queries) GetFeedFollowsForUser(ctx context.Context, name string) ([]GetFeedFollowsForUserRow, error) {
-	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, name)
+func (q *Queries) GetFeedFollowsForUser(ctx context.Context, id uuid.UUID) ([]GetFeedFollowsForUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, id)
 	if err != nil {
 		return nil, err
 	}
