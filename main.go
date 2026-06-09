@@ -45,6 +45,7 @@ func main() {
 	//cmds.register("follow", handlerFollow)
 	//cmds.register("following", handlerFollowing)
 	cmds.register("follow", middlewareLoggedIn(handlerFollow))
+	cmds.register("unfollow", middlewareLoggedIn(handlerUnFollow))
 	cmds.register("following", middlewareLoggedIn(handlerFollowing))
 	if len(os.Args) < 2 {
 		fmt.Println("command required")

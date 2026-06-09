@@ -18,6 +18,26 @@ type commands struct {
 	handler map[string]func(*state, command) error
 }
 
+func handlerUnFollow(s *state, cmd command, user database.User) error {
+	if len(cmd.args) == 0 {
+		return fmt.Errorf("url is required")
+	}
+	ctx := context.Background()
+	feed, err := s.db.GetFeed(ctx, cmd.args[0])
+	if err != nil {
+		return fmt.Errorf("could not get Feed.ID for url:%s", cmd.args[0])
+	}
+	feedParam := database.RemoveFeedFollowParams{
+		UserID: user.ID,
+		FeedID: feed.ID,
+	}
+	err = s.db.RemoveFeedFollow(ctx, feedParam)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 func handlerFollow(s *state, cmd command, user database.User) error {
 	if len(cmd.args) == 0 {
 		return fmt.Errorf("url is required")
