@@ -13,7 +13,7 @@ import (
 )
 
 const addFeed = `-- name: AddFeed :one
-insert into feeds (id,created_at,updated_at,name,url,user_id) values ($1,$2,$3,$4,$5,$6) returning id, created_at, updated_at, name, url, user_id
+insert into feeds (id,created_at,updated_at,name,url,user_id) values ($1,$2,$3,$4,$5,$6) returning id, created_at, updated_at, name, url, user_id, last_fetched_at
 `
 
 type AddFeedParams struct {
@@ -42,6 +42,7 @@ func (q *Queries) AddFeed(ctx context.Context, arg AddFeedParams) (Feed, error) 
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
 	)
 	return i, err
 }
@@ -80,7 +81,7 @@ func (q *Queries) GetAllFeeds(ctx context.Context) ([]GetAllFeedsRow, error) {
 }
 
 const getFeed = `-- name: GetFeed :one
-select id, created_at, updated_at, name, url, user_id from feeds where url=$1
+select id, created_at, updated_at, name, url, user_id, last_fetched_at from feeds where url=$1
 `
 
 func (q *Queries) GetFeed(ctx context.Context, url string) (Feed, error) {
@@ -93,12 +94,13 @@ func (q *Queries) GetFeed(ctx context.Context, url string) (Feed, error) {
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
 	)
 	return i, err
 }
 
 const getFeedsFromUser = `-- name: GetFeedsFromUser :many
-select id, created_at, updated_at, name, url, user_id from feeds where user_id=$1
+select id, created_at, updated_at, name, url, user_id, last_fetched_at from feeds where user_id=$1
 `
 
 func (q *Queries) GetFeedsFromUser(ctx context.Context, userID uuid.UUID) ([]Feed, error) {
@@ -117,6 +119,7 @@ func (q *Queries) GetFeedsFromUser(ctx context.Context, userID uuid.UUID) ([]Fee
 			&i.Name,
 			&i.Url,
 			&i.UserID,
+			&i.LastFetchedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -129,4 +132,32 @@ func (q *Queries) GetFeedsFromUser(ctx context.Context, userID uuid.UUID) ([]Fee
 		return nil, err
 	}
 	return items, nil
+}
+
+const getNextFeedToFetch = `-- name: GetNextFeedToFetch :one
+select id, created_at, updated_at, name, url, user_id, last_fetched_at from feeds order by last_fetched_at nulls first limit 1
+`
+
+func (q *Queries) GetNextFeedToFetch(ctx context.Context) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, getNextFeedToFetch)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
+		&i.LastFetchedAt,
+	)
+	return i, err
+}
+
+const markFeedFetched = `-- name: MarkFeedFetched :exec
+update feeds set last_fetched_at=current_timestamp,updated_at=current_timestamp where id=$1
+`
+
+func (q *Queries) MarkFeedFetched(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, markFeedFetched, id)
+	return err
 }

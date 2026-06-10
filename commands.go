@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"html"
 	"time"
 
 	"github.com/google/uuid"
@@ -113,13 +114,21 @@ func handlerAddFeed(s *state, cmd command, user database.User) error {
 }
 
 func handlerGetFeed(s *state, cmd command) error {
-	ctx := context.Background()
-	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
+	if len(cmd.args) == 0 {
+		return fmt.Errorf("time interval is required: #s, #m, #h, where # is a number, (30s, 1h)")
+	}
+	d, err := time.ParseDuration(cmd.args[0])
 	if err != nil {
 		return err
 	}
-	fmt.Println(*feed)
-	return nil
+	if d < 5*time.Second {
+		return fmt.Errorf("duration should be 5 seconds +")
+	}
+	fmt.Printf("Collecting feeds every %v\n", d)
+	ticker := time.NewTicker(d)
+	for ; ; <-ticker.C {
+		scrapeFeeds(s)
+	}
 }
 
 func handlerUsers(s *state, cmd command) error {
@@ -204,5 +213,33 @@ func middlewareLoggedIn(handler func(s *state, cmd command, user database.User) 
 			return err
 		}
 		return handler(s, cmd, user)
+	}
+}
+
+func scrapeFeeds(s *state) {
+	ctx := context.Background()
+	feed, err := s.db.GetNextFeedToFetch(ctx)
+	if err != nil {
+		return
+	}
+	err = s.db.MarkFeedFetched(ctx, feed.ID)
+	if err != nil {
+		return
+	}
+	chn, err := fetchFeed(ctx, feed.Url)
+	if err != nil {
+		return
+	}
+	fmt.Println("Channel Title: ", chn.Channel.Title)
+	fmt.Println("Items list:")
+	for i, item := range chn.Channel.Item {
+		title := html.UnescapeString(item.Title)
+		if len(title) == 0 {
+			continue
+		}
+		fmt.Println("Title:", title)
+		if i > 5 {
+			return
+		}
 	}
 }
