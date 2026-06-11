@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/xml"
 	"html"
-	"io/ioutil"
+	"io"
+
 	"net/http"
 	"time"
 )
@@ -39,7 +40,7 @@ func fetchFeed(ctx context.Context, feedURL string) (*RSSFeed, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	content, err := ioutil.ReadAll(resp.Body)
+	content, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
 	}
