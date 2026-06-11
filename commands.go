@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +19,32 @@ type command struct {
 
 type commands struct {
 	handler map[string]func(*state, command) error
+}
+
+func handlerBrowse(s *state, cmd command) error {
+	var limit int
+	var err error
+	if len(cmd.args) > 0 {
+		limit, err = strconv.Atoi(cmd.args[0])
+		if err != nil {
+			limit = 2
+		}
+	} else {
+		limit = 2
+	}
+	fmt.Printf("Browse limit : %d\n", limit)
+	ctx := context.Background()
+	posts, err := s.db.GetPosts(ctx, int32(limit))
+	if err != nil {
+		return err
+	}
+	for _, p := range posts {
+		fmt.Printf("Title : %s\n", p.Title)
+		fmt.Printf("Date  : %s\n", p.PublishedAt)
+		fmt.Printf("Url   : %s\n", p.Url)
+		fmt.Printf("Desc  : %s\n", p.Description)
+	}
+	return nil
 }
 
 func handlerUnFollow(s *state, cmd command, user database.User) error {
@@ -231,15 +259,36 @@ func scrapeFeeds(s *state) {
 		return
 	}
 	fmt.Println("Channel Title: ", chn.Channel.Title)
-	fmt.Println("Items list:")
-	for i, item := range chn.Channel.Item {
+	for _, item := range chn.Channel.Item {
 		title := html.UnescapeString(item.Title)
+		description := html.UnescapeString(item.Description)
+		link := item.Link
+		published_at, err := time.Parse(time.RFC1123Z, item.PubDate)
+		if err != nil {
+			fmt.Printf("ERROR parse Time : %v\n", err)
+			continue
+		}
 		if len(title) == 0 {
 			continue
 		}
-		fmt.Println("Title:", title)
-		if i > 5 {
-			return
+		//fmt.Println("Title:", title)
+		//fmt.Println("Date:", published_at)
+		//fmt.Println("Description:", description)
+		post := database.CreatePostParams{
+			ID:          uuid.New(),
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+			Title:       title,
+			Url:         link,
+			Description: description,
+			PublishedAt: published_at,
+			FeedID:      feed.ID,
+		}
+		err = s.db.CreatePost(ctx, post)
+		if err != nil {
+			if !strings.Contains(err.Error(), "(23505)") {
+				fmt.Println("insert error:", err)
+			}
 		}
 	}
 }

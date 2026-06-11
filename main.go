@@ -41,6 +41,7 @@ func main() {
 	cmds.register("addfeed", middlewareLoggedIn(handlerAddFeed))
 	cmds.register("feeds", handlerGetAllFeeds)
 	cmds.register("users", handlerUsers)
+	cmds.register("browse", handlerBrowse)
 	cmds.register("follow", middlewareLoggedIn(handlerFollow))
 	cmds.register("unfollow", middlewareLoggedIn(handlerUnFollow))
 	cmds.register("following", middlewareLoggedIn(handlerFollowing))
